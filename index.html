@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>K1 Management Systems — V24.9.29 Protected Sync Resume</title>
+<title>K1 Management Systems — V24.9.30 K1 Sign-in</title>
 <style>
 :root{--blue:#0967d8;--blue2:#0756b5;--ink:#101820;--nav:#101b26;--bg:#f3f6f9;--line:#dbe2e9;--good:#16803b;--warn:#d97706;--bad:#d92d20}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;background:#dfe5eb;color:var(--ink)}
@@ -104,7 +104,7 @@ button,input,select,textarea{font:inherit}.app{max-width:520px;margin:auto;min-h
 <aside class="desktopMenu" id="k1MainDrawer" aria-label="Main navigation"><div class="dmBrand">K1<br><small>MANAGEMENT SYSTEMS</small></div>
 <button type="button" onclick="return navHome()">⌂ Home</button><button type="button" onclick="resetWOFilters();go('workorders')">🛠 Work Orders</button><button type="button" onclick="go('requests')">☵ Maintenance Requests</button><button type="button" onclick="go('assets')">⚙ Assets</button><button type="button" onclick="go('assetGroups')">▦ Asset Groups</button><button type="button" onclick="go('fleet')">🚚 Fleet Management</button><button type="button" onclick="go('rfid')">⌁ RFID Tracking</button><button type="button" onclick="go('pm')">◴ Preventative Maintenance</button><button type="button" onclick="go('projects')">▥ Upgrades / Projects</button><button type="button" onclick="go('venues')">⌖ Venues</button><button type="button" onclick="go('reports')">▥ Reports</button><button type="button" onclick="go('inventory')">▣ Inventory</button><button type="button" onclick="go('vendors')">♟ Vendors</button><button type="button" onclick="go('calendar')">▦ Calendar</button><button type="button" onclick="go('users')">♙ Users</button><button type="button" onclick="go('userGroups')">♧ User Groups</button><button type="button" onclick="go('settings')">⚙ Settings</button><button type="button" onclick="go('systemBackup')">⇩ System Backup</button><button type="button" onclick="go('cloudTest')">☁ Supabase Connection Test</button></aside><div id="drawerBackdrop" class="drawerBackdrop" onclick="closeDrawer()"></div>
 <header class="top"><div class="brand"><button type="button" id="k1HeaderMenu" aria-label="Open K1 navigation" aria-expanded="false" aria-controls="k1MainDrawer" onclick="toggleDrawer()">☰ <span>Menu</span></button><div class="brandmark">K1<small>MANAGEMENT SYSTEMS</small></div><div id="venueLogo" class="logo">BOEING<br>CENTER<br>AT TECH PORT</div></div>
-<select class="venue" id="venueSelect" onchange="notify('Venue changed to '+this.value)"><option>Boeing Center at Tech Port — San Antonio</option><option>Regional Venue — Dallas</option></select>
+<select class="venue" id="venueSelect" onchange="notify('Venue changed to '+this.value)"><option>Boeing Center at Tech Port — San Antonio</option><option>Regional Venue — Dallas</option></select><button type="button" class="btn alt" id="k1AccountButton" onclick="k1OpenAccount()">Sign in to K1</button>
 <div style="text-align:right"><button type="button" class="btn alt" onclick="openNotifications()">🔔 <span id="notifCount">0</span></button></div><div class="uploads"><label>Venue logo<input id="logoUpload" type="file" accept="image/*"></label><label>Header photo<input id="headerUpload" type="file" accept="image/*"></label></div></header>
 <main class="content">
 <section id="home" class="screen active"><div class="hero"><div class="eyebrow">VENUE FACILITIES</div><h1>Good morning, Shane</h1><div>Facilities Management Dashboard</div></div>
@@ -115,8 +115,8 @@ button,input,select,textarea{font:inherit}.app{max-width:520px;margin:auto;min-h
 <section id="cloudTest" class="screen"><button type="button" class="btn alt" onclick="return navHome()">← Home</button>
 <div class="moduleHero"><div class="eyebrow">K1 V24.4 · SAFE CONNECTION TEST</div><h2>Supabase Connection</h2><div>Read-only verification. Does not overwrite, import, synchronize, or change any browser records.</div></div>
 <div class="card"><strong>Project</strong><div class="small">qkulbsocgswpuocvgqlw.supabase.co</div><p class="small">Sign in with the administrator account created in the dedicated K1 Supabase project. Passwords are not stored in this app.</p>
-<form id="k1CloudForm" onsubmit="event.preventDefault();k1CloudSignIn()"><div class="form"><label for="k1CloudEmail">Administrator email</label><input id="k1CloudEmail" type="email" autocomplete="username" required><label for="k1CloudPassword">Password</label><input id="k1CloudPassword" type="password" autocomplete="current-password" required></div><button class="btn full" type="submit" style="margin-top:12px">Sign in and verify imported records</button></form>
-<div style="margin-top:12px"><button type="button" class="btn alt" onclick="k1CloudSignOut()">Clear test session</button></div><div id="k1CloudStatus" class="small" role="status" aria-live="polite" style="margin-top:12px">Not connected.</div><div id="k1CloudResults"></div><div class="card" style="margin-top:14px;border:1px solid #9fb4d1;padding:14px" id="k1CloudReaderPanel"><h3>V24.9.14 — Cloud Work Order Viewer (Read Only)</h3><p class="small">View work orders saved in Supabase from any authorized device. This viewer does not import, overwrite, delete, or automatically synchronize browser data. Existing conflicts stay protected. Sign in above, then load cloud records.</p><button type="button" class="btn alt full" onclick="k1CloudViewerLoad()">Load work orders from Supabase</button><div id="k1CloudViewerStatus" class="small" role="status" aria-live="polite" style="margin:10px 0">Not loaded.</div><label for="k1CloudViewerSelect">Cloud work order</label><select id="k1CloudViewerSelect" style="width:100%;margin:8px 0" disabled onchange="k1CloudViewerShow()"><option value="">Load cloud records first</option></select><div id="k1CloudViewerDetail" class="small" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow-y:auto;padding:10px;border:1px solid #9fb4d1;border-radius:8px">Select a cloud work order to inspect it.</div><button type="button" class="btn alt" id="k1CloudViewerExport" disabled onclick="k1CloudViewerExport()" style="margin-top:10px">Download selected cloud record (JSON)</button></div><div id="k1CloudMonitorPanel" class="card" style="margin-top:14px;border:1px solid #9fb4d1;padding:14px"><h3>V24.9.17 — Cloud Change Monitor (Read Only)</h3><p class="small">After signing in, check for new cloud work orders every 60 seconds while this page is open. This does not download, overwrite, upload or change any work orders. When new records appear, use the protected import tool below.</p><button type="button" class="btn alt full" id="k1CloudMonitorToggle" onclick="k1CloudMonitorToggle()">Start monitoring</button><button type="button" class="btn alt full" style="margin-top:8px" onclick="k1CloudMonitorCheck()">Check now</button><div id="k1CloudMonitorStatus" class="small" role="status" aria-live="polite" style="margin-top:10px">Not monitoring. Sign in first.</div></div><div id="k1IntegrityPanel" class="card" style="margin-top:14px;border:1px solid #9fb4d1;padding:14px"><h3>V24.9.18 — Cloud Integrity & Storage Diagnostics (Read Only)</h3><p class="small">Check the saved browser work-order count, compare complete matching records with Supabase, and identify differences before automatic synchronization. No records are modified.</p><button type="button" class="btn alt full" onclick="k1IntegrityStorageCheck()">1. Inspect browser storage</button><div id="k1StorageDiagnostic" class="small" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0">Not checked.</div><button type="button" class="btn alt full" onclick="k1IntegrityCompare()">2. Compare full work-order contents</button><div id="k1IntegrityStatus" class="small" role="status" aria-live="polite" style="margin:10px 0">Not compared.</div><div id="k1IntegrityDetails" class="small" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:280px;overflow:auto"></div><button type="button" class="btn alt full" onclick="k1IntegrityExport()" id="k1IntegrityExportBtn" disabled style="margin-top:10px">Download diagnostic report (JSON)</button></div><div id="k1ReconcilePanel" class="card" style="margin-top:14px;border:1px solid #9fb4d1;padding:14px"><h3>V24.9.19 — Protected Conflict Reconciliation (Read Only)</h3><p class="small">Inspect differing work-order fields side by side and choose the values you want to retain. Choices generate a downloadable proposal only; they do not change your device or Supabase. Scheduling history arrays are kept intact, never automatically combined.</p><button type="button" class="btn alt full" onclick="k1ReconcileLoad()">1. Load current conflicts</button><div id="k1ReconcileStatus" class="small" role="status" aria-live="polite" style="margin:10px 0">Not loaded.</div><label for="k1ReconcileSelect">Work order to review</label><select id="k1ReconcileSelect" disabled onchange="k1ReconcileShow()" style="width:100%;padding:10px;margin:8px 0"><option value="">Load conflicts first</option></select><div id="k1ReconcileFields" style="overflow-wrap:anywhere"></div><button type="button" class="btn alt full" id="k1ReconcilePreviewBtn" disabled onclick="k1ReconcilePreview()" style="margin-top:12px">2. Preview selected values</button><div id="k1ReconcilePreviewText" class="small" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0"></div><button type="button" class="btn alt full" id="k1ReconcileExportBtn" disabled onclick="k1ReconcileExport()">3. Download decision package (JSON)</button><p class="small">No automatic merge or cloud update is available in this panel. Review the proposal before any future write-enabled release.</p></div><div id="k1ApplyPanel" class="card" style="margin-top:14px;border:1px solid #9fb4d1;padding:14px"><h3>V24.9.20 — Protected Reconciliation Application (Local Device Only)</h3><p class="small">Load all three approved V24.9.19 decision packages. K1 will verify their original device and cloud records against current data, create a full device backup, and request explicit approval before changing only the approved local fields. No Supabase writes or automatic sync.</p><label for="k1ApplyFiles">Approved decision packages (CAL-001, CAL-002, CAL-003)</label><input id="k1ApplyFiles" type="file" accept=".json,application/json" multiple style="width:100%;margin:10px 0" onchange="k1ApplyReset()"><button type="button" class="btn alt full" onclick="k1ApplyPreview()">1. Validate packages and live records</button><div id="k1ApplyStatus" class="small" role="status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0">Select the three downloaded decision packages to begin.</div><button type="button" id="k1ApplyBackupBtn" class="btn alt full" disabled onclick="k1ApplyBackup()">2. Download full local backup</button><button type="button" id="k1ApplyConfirmBtn" class="btn full" disabled onclick="k1ApplyCommit()" style="margin-top:9px">3. Confirm and apply approved local fields</button><p class="small">Check Safari Downloads for the backup before confirming. The operation aborts if either original record has changed. If a local write fails, K1 attempts to restore the original local storage value.</p></div><div id="k1Guard25Panel" class="card" style="margin-top:14px;border:2px solid #8aa8ca;padding:14px"><h3>V24.9.25 — Existing Work Order Overwrite Protection (Read-Only Test)</h3><p class="small">Inspect all matching work orders, verify stable snapshots, and run three simulated overwrite attempts. This panel never updates, inserts, or deletes any work order. Automatic existing-record updates remain disabled.</p><button type="button" class="btn alt full" onclick="k1Guard25Run()">1. Run live integrity and overwrite checks (read only)</button><button type="button" class="btn alt full" style="margin-top:8px" onclick="k1Guard25Simulate()">2. Run offline overwrite-blocking simulations</button><div id="k1Guard25Status" class="small" role="status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:12px">No checks run. Existing-record updates are disabled.</div><button type="button" id="k1Guard25Export" class="btn alt full" disabled style="margin-top:8px" onclick="k1Guard25Export()">Download test report (JSON)</button><p class="small">PASS means the read-only checks and local simulations passed; it does not authorize cloud updates. Real overwrite protection also requires an atomic, server-enforced version check before any write-enabled release.</p></div><div class="card" style="margin-top:14px;border:2px solid #65a1ba;padding:14px"><h3>V24.9.29 — Protected Existing Work Order Sync (Test Pilot)</h3><p class="small">Only BCTP-RM-2506 is eligible in this pilot. Enabling allows this pilot to resume on this device after you sign in again. Stop turns off automatic resume. Stop before switching venues or using other sync tools. Conflicting edits are preserved; no deletes or automatic merges.</p><button class="btn full" type="button" id="k1Pilot26Button" onclick="k1Pilot26Toggle()">Enable protected test-record sync</button><div id="k1Pilot26Status" class="small" style="white-space:pre-wrap" role="status">OFF — sign in first.</div></div><div class="card" style="margin-top:14px;border:2px solid #65a1ba;padding:14px"><h3>V24.9.27 — Protected Field Note Recovery</h3><p class="small">Test record BCTP-RM-2506 only. Review both versions and explicitly approve preserving both sets of appended notes. Other field differences block recovery. Stop other sync tools on both devices first.</p><button class="btn alt full" onclick="k1Recovery27Preview()">1. Review conflict</button><pre id="k1Recovery27Status" style="white-space:pre-wrap;overflow-wrap:anywhere" role="status">Sign in first.</pre><button class="btn full" id="k1Recovery27Apply" disabled onclick="k1Recovery27Apply()">2. Keep both notes and synchronize</button></div><div id="k1Auto23Panel" class="card" style="margin-top:14px;border:2px solid #65a1ba;padding:14px">
+<button type="button" class="btn" onclick="k1OpenAccount()">K1 account</button>
+<div style="margin-top:12px"><button type="button" class="btn alt" onclick="k1CloudSignOut()">Sign out of K1</button></div><div id="k1CloudStatus" class="small" role="status" aria-live="polite" style="margin-top:12px">Not connected.</div><div id="k1CloudResults"></div><div class="card" style="margin-top:14px;border:1px solid #9fb4d1;padding:14px" id="k1CloudReaderPanel"><h3>V24.9.14 — Cloud Work Order Viewer (Read Only)</h3><p class="small">View work orders saved in Supabase from any authorized device. This viewer does not import, overwrite, delete, or automatically synchronize browser data. Existing conflicts stay protected. Sign in above, then load cloud records.</p><button type="button" class="btn alt full" onclick="k1CloudViewerLoad()">Load work orders from Supabase</button><div id="k1CloudViewerStatus" class="small" role="status" aria-live="polite" style="margin:10px 0">Not loaded.</div><label for="k1CloudViewerSelect">Cloud work order</label><select id="k1CloudViewerSelect" style="width:100%;margin:8px 0" disabled onchange="k1CloudViewerShow()"><option value="">Load cloud records first</option></select><div id="k1CloudViewerDetail" class="small" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow-y:auto;padding:10px;border:1px solid #9fb4d1;border-radius:8px">Select a cloud work order to inspect it.</div><button type="button" class="btn alt" id="k1CloudViewerExport" disabled onclick="k1CloudViewerExport()" style="margin-top:10px">Download selected cloud record (JSON)</button></div><div id="k1CloudMonitorPanel" class="card" style="margin-top:14px;border:1px solid #9fb4d1;padding:14px"><h3>V24.9.17 — Cloud Change Monitor (Read Only)</h3><p class="small">After signing in, check for new cloud work orders every 60 seconds while this page is open. This does not download, overwrite, upload or change any work orders. When new records appear, use the protected import tool below.</p><button type="button" class="btn alt full" id="k1CloudMonitorToggle" onclick="k1CloudMonitorToggle()">Start monitoring</button><button type="button" class="btn alt full" style="margin-top:8px" onclick="k1CloudMonitorCheck()">Check now</button><div id="k1CloudMonitorStatus" class="small" role="status" aria-live="polite" style="margin-top:10px">Not monitoring. Sign in first.</div></div><div id="k1IntegrityPanel" class="card" style="margin-top:14px;border:1px solid #9fb4d1;padding:14px"><h3>V24.9.18 — Cloud Integrity & Storage Diagnostics (Read Only)</h3><p class="small">Check the saved browser work-order count, compare complete matching records with Supabase, and identify differences before automatic synchronization. No records are modified.</p><button type="button" class="btn alt full" onclick="k1IntegrityStorageCheck()">1. Inspect browser storage</button><div id="k1StorageDiagnostic" class="small" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0">Not checked.</div><button type="button" class="btn alt full" onclick="k1IntegrityCompare()">2. Compare full work-order contents</button><div id="k1IntegrityStatus" class="small" role="status" aria-live="polite" style="margin:10px 0">Not compared.</div><div id="k1IntegrityDetails" class="small" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:280px;overflow:auto"></div><button type="button" class="btn alt full" onclick="k1IntegrityExport()" id="k1IntegrityExportBtn" disabled style="margin-top:10px">Download diagnostic report (JSON)</button></div><div id="k1ReconcilePanel" class="card" style="margin-top:14px;border:1px solid #9fb4d1;padding:14px"><h3>V24.9.19 — Protected Conflict Reconciliation (Read Only)</h3><p class="small">Inspect differing work-order fields side by side and choose the values you want to retain. Choices generate a downloadable proposal only; they do not change your device or Supabase. Scheduling history arrays are kept intact, never automatically combined.</p><button type="button" class="btn alt full" onclick="k1ReconcileLoad()">1. Load current conflicts</button><div id="k1ReconcileStatus" class="small" role="status" aria-live="polite" style="margin:10px 0">Not loaded.</div><label for="k1ReconcileSelect">Work order to review</label><select id="k1ReconcileSelect" disabled onchange="k1ReconcileShow()" style="width:100%;padding:10px;margin:8px 0"><option value="">Load conflicts first</option></select><div id="k1ReconcileFields" style="overflow-wrap:anywhere"></div><button type="button" class="btn alt full" id="k1ReconcilePreviewBtn" disabled onclick="k1ReconcilePreview()" style="margin-top:12px">2. Preview selected values</button><div id="k1ReconcilePreviewText" class="small" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0"></div><button type="button" class="btn alt full" id="k1ReconcileExportBtn" disabled onclick="k1ReconcileExport()">3. Download decision package (JSON)</button><p class="small">No automatic merge or cloud update is available in this panel. Review the proposal before any future write-enabled release.</p></div><div id="k1ApplyPanel" class="card" style="margin-top:14px;border:1px solid #9fb4d1;padding:14px"><h3>V24.9.20 — Protected Reconciliation Application (Local Device Only)</h3><p class="small">Load all three approved V24.9.19 decision packages. K1 will verify their original device and cloud records against current data, create a full device backup, and request explicit approval before changing only the approved local fields. No Supabase writes or automatic sync.</p><label for="k1ApplyFiles">Approved decision packages (CAL-001, CAL-002, CAL-003)</label><input id="k1ApplyFiles" type="file" accept=".json,application/json" multiple style="width:100%;margin:10px 0" onchange="k1ApplyReset()"><button type="button" class="btn alt full" onclick="k1ApplyPreview()">1. Validate packages and live records</button><div id="k1ApplyStatus" class="small" role="status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0">Select the three downloaded decision packages to begin.</div><button type="button" id="k1ApplyBackupBtn" class="btn alt full" disabled onclick="k1ApplyBackup()">2. Download full local backup</button><button type="button" id="k1ApplyConfirmBtn" class="btn full" disabled onclick="k1ApplyCommit()" style="margin-top:9px">3. Confirm and apply approved local fields</button><p class="small">Check Safari Downloads for the backup before confirming. The operation aborts if either original record has changed. If a local write fails, K1 attempts to restore the original local storage value.</p></div><div id="k1Guard25Panel" class="card" style="margin-top:14px;border:2px solid #8aa8ca;padding:14px"><h3>V24.9.25 — Existing Work Order Overwrite Protection (Read-Only Test)</h3><p class="small">Inspect all matching work orders, verify stable snapshots, and run three simulated overwrite attempts. This panel never updates, inserts, or deletes any work order. Automatic existing-record updates remain disabled.</p><button type="button" class="btn alt full" onclick="k1Guard25Run()">1. Run live integrity and overwrite checks (read only)</button><button type="button" class="btn alt full" style="margin-top:8px" onclick="k1Guard25Simulate()">2. Run offline overwrite-blocking simulations</button><div id="k1Guard25Status" class="small" role="status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:12px">No checks run. Existing-record updates are disabled.</div><button type="button" id="k1Guard25Export" class="btn alt full" disabled style="margin-top:8px" onclick="k1Guard25Export()">Download test report (JSON)</button><p class="small">PASS means the read-only checks and local simulations passed; it does not authorize cloud updates. Real overwrite protection also requires an atomic, server-enforced version check before any write-enabled release.</p></div><div class="card" style="margin-top:14px;border:2px solid #65a1ba;padding:14px"><h3>V24.9.29 — Protected Existing Work Order Sync (Test Pilot)</h3><p class="small">Only BCTP-RM-2506 is eligible in this pilot. Enabling allows this pilot to resume on this device after you sign in again. Stop turns off automatic resume. Stop before switching venues or using other sync tools. Conflicting edits are preserved; no deletes or automatic merges.</p><button class="btn full" type="button" id="k1Pilot26Button" onclick="k1Pilot26Toggle()">Enable protected test-record sync</button><div id="k1Pilot26Status" class="small" style="white-space:pre-wrap" role="status">OFF — sign in first.</div></div><div class="card" style="margin-top:14px;border:2px solid #65a1ba;padding:14px"><h3>V24.9.27 — Protected Field Note Recovery</h3><p class="small">Test record BCTP-RM-2506 only. Review both versions and explicitly approve preserving both sets of appended notes. Other field differences block recovery. Stop other sync tools on both devices first.</p><button class="btn alt full" onclick="k1Recovery27Preview()">1. Review conflict</button><pre id="k1Recovery27Status" style="white-space:pre-wrap;overflow-wrap:anywhere" role="status">Sign in first.</pre><button class="btn full" id="k1Recovery27Apply" disabled onclick="k1Recovery27Apply()">2. Keep both notes and synchronize</button></div><div id="k1Auto23Panel" class="card" style="margin-top:14px;border:2px solid #65a1ba;padding:14px">
 <h3>V24.9.24 — Automatic New Work Order Sync (Test Pilot)</h3>
 <p class="small">Automatically uploads newly created work orders and downloads missing work orders while this page is open. Existing work orders with changed contents are NEVER overwritten; those conflicts require review. Enable separately on each device after confirming there are no existing-record conflicts. No manual imports for new records while enabled.</p>
 <button type="button" class="btn alt full" onclick="k1Auto23Check()">1. Check sync readiness (no changes)</button>
@@ -1316,16 +1316,108 @@ const K1_CLOUD_KEY='sb_publishable_clNTIN4GkeDWIZWlcJJOcw_XpzhAyP5';
 let k1CloudAccessToken=null;
 let k1CloudUserId=null;
 function k1CloudStatus(msg){const e=document.getElementById('k1CloudStatus');if(e)e.textContent=msg;}
-function k1CloudSignOut(){if(k1Pilot26)k1Pilot26Stop('Signed out');if(typeof k1Auto23Stop==='function')k1Auto23Stop('Signed out; auto-sync stopped.');if(typeof k1Sync22Stop==='function')k1Sync22Stop();if(typeof k1Sync22Reset==='function')k1Sync22Reset();k1CloudMonitorStop();k1CloudMonitorMessage("Not monitoring. Sign in first.");k1ConflictReset();k1SingleWOReset();k1WOSyncPlan=null;const b=document.getElementById('k1WOSyncApplyBtn');if(b)b.disabled=true;k1CloudAccessToken=null;k1CloudUserId=null;const p=document.getElementById('k1CloudPassword');if(p)p.value='';const r=document.getElementById('k1CloudResults');if(r)r.textContent='';k1CloudStatus('Test session cleared.');}
+function k1CloudSignOut(){k1ClearSavedSession();k1EndCloudSession();}
+function k1EndCloudSession(){if(k1Pilot26)k1Pilot26Stop('Signed out');if(typeof k1Auto23Stop==='function')k1Auto23Stop('Signed out; auto-sync stopped.');if(typeof k1Sync22Stop==='function')k1Sync22Stop();if(typeof k1Sync22Reset==='function')k1Sync22Reset();k1CloudMonitorStop();k1CloudMonitorMessage("Not monitoring. Sign in first.");k1ConflictReset();k1SingleWOReset();k1WOSyncPlan=null;const b=document.getElementById('k1WOSyncApplyBtn');if(b)b.disabled=true;k1CloudAccessToken=null;k1CloudUserId=null;const p=document.getElementById('k1CloudPassword');if(p)p.value='';const r=document.getElementById('k1CloudResults');if(r)r.textContent='';k1CloudStatus('Signed out.');k1RenderAccount('Signed out.');}
 async function k1CloudFetch(path,token){const res=await fetch(K1_CLOUD_URL+path,{headers:{'apikey':K1_CLOUD_KEY,'Authorization':'Bearer '+token,'Accept':'application/json'},cache:'no-store'});const raw=await res.text();let data;try{data=JSON.parse(raw)}catch(_){data=raw}if(!res.ok)throw new Error((data&&data.message)||(data&&data.error_description)||(data&&data.error)||('HTTP '+res.status));return data;}
-async function k1CloudSignIn(){
- const email=document.getElementById('k1CloudEmail').value.trim(),pass=document.getElementById('k1CloudPassword').value;
- const result=document.getElementById('k1CloudResults');result.textContent='';k1CloudStatus('Authenticating securely…');
+const k1SessionKey='k1_cloud_session_v1';
+let k1SessionTimer, k1SessionGeneration=0, k1SessionBusy=false;
+function k1OpenAccount(){
+ const dialog=document.getElementById('k1AccountDialog');
+ if(!dialog.open)dialog.showModal();
+}
+function k1RenderAccount(message){
+ const connected=Boolean(k1CloudAccessToken);
+ document.getElementById('k1AccountButton').textContent=connected?'K1 account':'Sign in to K1';
+ document.getElementById('k1CloudForm').hidden=connected;
+ document.getElementById('k1AccountSignOut').hidden=!connected;
+ document.getElementById('k1AccountStatus').textContent=message;
+}
+function k1ClearSavedSession(){
+ ++k1SessionGeneration;
+ clearTimeout(k1SessionTimer);
+ localStorage.removeItem(k1SessionKey);
+}
+async function k1RequestSession(grant,credentials){
+ const response=await fetch(K1_CLOUD_URL+'/auth/v1/token?grant_type='+grant,{
+  method:'POST',headers:{apikey:K1_CLOUD_KEY,'Content-Type':'application/json'},
+  body:JSON.stringify(credentials),cache:'no-store'
+ });
+ const auth=await response.json();
+ if(!response.ok){
+  const error=new Error(auth.error_description||auth.msg||auth.message||'Sign-in failed');
+  error.status=response.status;
+  throw error;
+ }
+ if(!auth.access_token||!auth.refresh_token||!auth.user?.id||!(Number(auth.expires_in)>0))throw Error('Incomplete sign-in response');
+ return {token:auth.access_token,refresh:auth.refresh_token,userId:auth.user.id,expires:Date.now()+1000*Number(auth.expires_in)};
+}
+function k1UseSession(session){
+ const accountChanged=k1CloudUserId!==session.userId;
+ if(k1CloudUserId&&accountChanged)k1EndCloudSession();
+ k1CloudAccessToken=session.token;
+ k1CloudUserId=session.userId;
+ if(k1Pilot26)k1Pilot26.token=session.token;
+ k1RenderAccount('Signed in to K1.');
+ clearTimeout(k1SessionTimer);
+ k1SessionTimer=setTimeout(k1RestoreSession,Math.max(1000,session.expires-Date.now()-60000));
+ return accountChanged;
+}
+async function k1RestoreSession(){
+ if(k1SessionBusy)return;
+ k1SessionBusy=true;
+ const generation=k1SessionGeneration;
+ let validate=false;
  try{
-  const response=await fetch(K1_CLOUD_URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{'apikey':K1_CLOUD_KEY,'Content-Type':'application/json'},body:JSON.stringify({email,password:pass}),cache:'no-store'});
-  const auth=await response.json();document.getElementById('k1CloudPassword').value='';
-  if(!response.ok||!auth.access_token)throw new Error(auth.error_description||auth.msg||auth.message||'Sign-in failed');
-  k1CloudAccessToken=auth.access_token;k1CloudUserId=auth.user?.id ?? null;k1CloudStatus('Signed in. Checking venue access and imported data…');
+  const restore=async()=>{
+   const raw=localStorage.getItem(k1SessionKey);
+   if(!raw){if(k1CloudUserId)k1EndCloudSession();return;}
+   let session=JSON.parse(raw);
+   if(session.expires-Date.now()<=60000){
+    if(!navigator.onLine){k1RenderAccount('Offline. K1 will reconnect when online.');return;}
+    try{session=await k1RequestSession('refresh_token',{refresh_token:session.refresh});}
+    catch(error){
+     if([400,401,403].includes(error.status)&&generation===k1SessionGeneration&&localStorage.getItem(k1SessionKey)===raw)k1CloudSignOut();
+     throw error;
+    }
+    if(generation!==k1SessionGeneration||localStorage.getItem(k1SessionKey)!==raw)return;
+    localStorage.setItem(k1SessionKey,JSON.stringify(session));
+   }
+   if(generation!==k1SessionGeneration)return;
+   validate=k1UseSession(session);
+  };
+  if(navigator.locks)await navigator.locks.request(k1SessionKey,restore);
+  else await restore();
+  if(validate)await k1VerifyCloudSession(k1CloudAccessToken);
+ }catch(error){
+  if(generation===k1SessionGeneration){
+   k1RenderAccount('Connection interrupted. K1 will retry.');
+   clearTimeout(k1SessionTimer);
+   k1SessionTimer=setTimeout(k1RestoreSession,15000);
+  }
+ }finally{k1SessionBusy=false;}
+}
+async function k1CloudSignIn(){
+ if(k1SessionBusy)return;
+ k1SessionBusy=true;
+ const generation=++k1SessionGeneration;
+ const email=document.getElementById('k1CloudEmail').value.trim();
+ const password=document.getElementById('k1CloudPassword');
+ k1RenderAccount('Signing in…');
+ try{
+  const session=await k1RequestSession('password',{email,password:password.value});
+  if(generation!==k1SessionGeneration)return;
+  localStorage.setItem(k1SessionKey,JSON.stringify(session));
+  k1UseSession(session);
+  document.getElementById('k1AccountDialog').close();
+  await k1VerifyCloudSession(session.token);
+ }catch(error){if(generation===k1SessionGeneration)k1RenderAccount(error.message);}
+ finally{password.value='';k1SessionBusy=false;}
+}
+async function k1VerifyCloudSession(token){
+ const result=document.getElementById('k1CloudResults');
+ result.textContent='';
+ k1CloudStatus('Signed in. Checking venue access and imported data…');
+ try{
   const memberships=await k1CloudFetch('/rest/v1/k1_memberships?select=venue_id,role&limit=20',k1CloudAccessToken);
   if(!memberships.length)throw new Error('Signed in, but no venue membership was visible. Check the administrator UID and RLS membership.');
   const venues=await k1CloudFetch('/rest/v1/k1_venues?select=id,name&limit=20',k1CloudAccessToken);
@@ -1334,6 +1426,7 @@ async function k1CloudSignIn(){
    k1CloudFetch('/rest/v1/k1_records?select=dataset,record_id&venue_id=eq.'+encodeURIComponent(venue.id)+'&limit=1000',k1CloudAccessToken),
    k1CloudFetch('/rest/v1/k1_settings?select=setting_key&venue_id=eq.'+encodeURIComponent(venue.id)+'&limit=1000',k1CloudAccessToken)
   ]);
+  if(token!==k1CloudAccessToken)return;
   const counts={};for(const row of records)counts[row.dataset]=(counts[row.dataset]||0)+1;
   const expected={'k1_map_zones':30,'k1_extra_locations_v20':4,'k1_assets':21,'k1_requests':3,'k1_pm_schedules':2,'k1_fleet':3,'k1_fleet_alerts':4};
   const allOK=Object.entries(expected).every(([k,n])=>counts[k]===n)&&settings.length===10;
@@ -1343,7 +1436,7 @@ async function k1CloudSignIn(){
   for(const [k,n] of [...Object.entries(expected),['k1_workorders','dynamic'],['k1_settings',10]]){const tr=document.createElement('tr');const found=k==='k1_settings'?settings.length:(counts[k]||0);for(const val of [k,String(found),String(n)]){const td=document.createElement('td');td.textContent=val;td.style.cssText='border-bottom:1px solid #ddd;padding:7px 3px';tr.appendChild(td)}if(n!=='dynamic'&&found!==n)tr.style.color='#b42318';table.appendChild(tr)}
   const summary=document.createElement('p');summary.textContent='Venue: '+venue.name+' | Role: '+role+' | '+(allOK?'Baseline datasets verified (work order count can increase after cloud uploads).' :'Baseline dataset counts differ; review before uploading.');result.appendChild(summary);result.appendChild(table);
   k1CloudStatus(allOK?'Read-only connection verified. Work order sync preview available below.':'Connected. Review verification warnings before synchronization.');
-  await k1PilotResumeAfterSignIn(auth.access_token, venue.id);
+  await k1PilotResumeAfterSignIn(token, venue.id);
  }catch(e){k1CloudStatus('Connection test: '+e.message);console.error('K1 cloud read-only test',e)}
 }
 
@@ -2256,4 +2349,15 @@ async function k1Recovery27Apply(){
  if(typeof renderHome==='function')renderHome();
  }catch(e){k1Recovery27Status('STOPPED: '+e.message+' — cloud write may have succeeded; review again before retrying.');}finally{k1Recovery27Busy=false;}
 }
+</script><dialog id="k1AccountDialog" aria-labelledby="k1AccountTitle" style="width:min(92vw,420px);border:1px solid #dbe2e9;border-radius:12px;padding:20px">
+<h2 id="k1AccountTitle">K1 account</h2>
+<form id="k1CloudForm" onsubmit="event.preventDefault();k1CloudSignIn()"><div class="form"><label for="k1CloudEmail">Email</label><input id="k1CloudEmail" type="email" autocomplete="username" required><label for="k1CloudPassword">Password</label><input id="k1CloudPassword" type="password" autocomplete="current-password" required></div><button class="btn full" type="submit" style="margin-top:12px">Sign in to K1</button></form>
+<p id="k1AccountStatus" role="status" aria-live="polite"></p>
+<button type="button" class="btn alt" id="k1AccountSignOut" hidden onclick="k1CloudSignOut()">Sign out</button>
+<button type="button" class="btn alt" onclick="document.getElementById('k1AccountDialog').close()">Close</button>
+</dialog><script>
+k1RestoreSession();
+window.addEventListener('online',k1RestoreSession);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)k1RestoreSession();});
+window.addEventListener('storage',event=>{if(event.key===k1SessionKey)k1RestoreSession();});
 </script><div id="k1FleetPopupBackdrop" role="dialog" aria-modal="true" aria-label="Fleet geofence alert"><div id="k1FleetPopup"></div></div></body></html>
