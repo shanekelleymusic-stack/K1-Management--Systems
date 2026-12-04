@@ -43,7 +43,7 @@ BEGIN
     RETURNING * INTO saved;
   ELSE
     UPDATE public.k1_records
-    SET payload = p_payload, revision = revision + 1, updated_at = statement_timestamp()
+    SET payload = p_payload
     WHERE venue_id = p_venue_id
       AND dataset = 'k1_workorders'
       AND record_id = p_record_id
