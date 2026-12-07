@@ -20,6 +20,16 @@ function field(record, key) {
   return Object.hasOwn(record, key) ? record[key] : missing;
 }
 
+function cloudOnlyAppendedNotes(local, cloud) {
+  const { notes: deviceNotes, ...deviceFields } = local;
+  const { notes: cloudNotes, ...cloudFields } = cloud;
+  return Array.isArray(deviceNotes) && Array.isArray(cloudNotes) &&
+    deviceNotes.length < cloudNotes.length &&
+    cloudNotes.every(note => typeof note === 'string') &&
+    deviceNotes.every((note, index) => note === cloudNotes[index]) &&
+    equal(deviceFields, cloudFields);
+}
+
 export function reconcileWorkOrder({ id, baseline, local, cloud }) {
   for (const row of [baseline, cloud]) {
     if (row && (!Number.isSafeInteger(row.revision) || row.revision < 1 || row.payload?.id !== id)) {
@@ -43,7 +53,10 @@ export function reconcileWorkOrder({ id, baseline, local, cloud }) {
       { action: 'download', cloud };
   }
   if (equal(local, cloud.payload)) return { action: 'acknowledge', cloud };
-  if (!baseline) return { action: 'conflict', reason: 'no-common-baseline' };
+  if (!baseline) {
+    if (cloudOnlyAppendedNotes(local, cloud.payload)) return { action: 'download', cloud };
+    return { action: 'conflict', reason: 'no-common-baseline' };
+  }
 
   const keys = new Set([...Object.keys(baseline.payload), ...Object.keys(local), ...Object.keys(cloud.payload)]);
   const entries = [];
