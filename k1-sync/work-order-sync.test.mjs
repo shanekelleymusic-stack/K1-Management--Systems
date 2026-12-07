@@ -39,3 +39,12 @@ test('unrelated revisions and absent records never trigger overwrites', () => {
   assert.equal(plan(original, null).reason, 'cloud-missing');
   assert.equal(plan(null, baseline).reason, 'device-missing');
 });
+
+test('a device missing a baseline can safely receive strictly appended cloud notes', () => {
+  const local = { ...original, notes: ['Mac note'] };
+  const cloud = snapshot({ ...original, notes: ['Mac note', 'iPhone note'] }, 2);
+  assert.deepEqual(plan(local, cloud, null), { action: 'download', cloud });
+  assert.equal(plan({ ...local, status: 'Closed' }, cloud, null).reason, 'no-common-baseline');
+  assert.equal(plan({ ...local, notes: ['Other Mac note'] }, cloud, null).reason, 'no-common-baseline');
+  assert.equal(plan(cloud.payload, snapshot(local), null).reason, 'no-common-baseline');
+});
