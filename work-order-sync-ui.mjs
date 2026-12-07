@@ -30,8 +30,8 @@ function saveLocally(list) {
   storage.setItem('k1_workorders', JSON.stringify(list));
   workOrders = list;
   const screen = document.querySelector('.screen.active')?.id;
-  if (screen === 'home') renderHome();
-  if (screen === 'workorders') renderWOList();
+  if (screen === 'home') render();
+  if (screen === 'workorders') renderWorkOrders();
 }
 
 async function sync() {
