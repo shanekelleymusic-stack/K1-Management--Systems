@@ -699,9 +699,17 @@ if(freq==='Yearly'){$('pmYearlyDetail').innerHTML=($('pmYearlyMode').value==='da
 function k1PMStartEndUI(p){
  const saved=p||{};
  const startMode=$('pmStartMode'),endRule=$('pmEndRule');
- if(p){startMode.value=p.startMode||'date';endRule.value=p.endRule||'No end date';}
- const month=saved.seasonMonth??$('pmSeasonMonth')?.value??1;
- const day=saved.seasonDay??$('pmSeasonDay')?.value??1;
+ if(p){
+  startMode.value=p.startMode||'date';
+  endRule.value=p.endRule||'No end date';
+  startMode.dataset.seasonMonth=String(saved.seasonMonth??1);
+  startMode.dataset.seasonDay=String(saved.seasonDay??1);
+ }else{
+  if($('pmSeasonMonth'))startMode.dataset.seasonMonth=$('pmSeasonMonth').value;
+  if($('pmSeasonDay'))startMode.dataset.seasonDay=$('pmSeasonDay').value;
+ }
+ const month=startMode.dataset.seasonMonth??'1';
+ const day=startMode.dataset.seasonDay??'1';
  const prereqs=saved.prerequisitePMs??k1PMSelectedPrerequisites();
  const count=saved.endCount||$('pmEndCount')?.value||(saved.endRule==='After occurrences'&&saved.endValue)||12;
  const date=(saved.endRule==='On date'&&saved.endValue)||$('pmEndDate')?.value||$('pmStart').value;
