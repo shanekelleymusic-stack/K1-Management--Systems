@@ -1,0 +1,11 @@
+{
+  "name": "k1-management-checks",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test k1-sync/*.test.mjs tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.61.1"
+  }
+}
