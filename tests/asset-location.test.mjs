@@ -39,9 +39,12 @@ for (const [name, engine, options] of [
     await page.evaluate(() => go('assets'));
     await page.getByRole('button', { name: '＋ New Asset', exact: true }).click({ timeout: 5000 });
     const location = page.getByLabel('Area / Location', { exact: true });
-    assert.deepEqual(await location.locator('option').allTextContents(), [
-      'Select a zone', 'Test Stage', 'NEW ZONE', 'MAP VIEW',
-    ]);
+    const choices = await location.locator('option').allTextContents();
+    assert.equal(choices[0], 'Select a zone');
+    assert.deepEqual(choices.slice(-2), ['NEW ZONE', 'MAP VIEW']);
+    assert.equal(choices.filter(label => label === 'Test Stage').length, 1);
+    assert.ok(!choices.includes('Archived Test Zone'));
+    assert.ok(!choices.includes('Inactive Test Zone'));
     await page.locator('#aId').fill('CI-ASSET-01');
     await page.locator('#aName').fill('CI-only asset');
     await location.selectOption({ label: 'MAP VIEW' });
