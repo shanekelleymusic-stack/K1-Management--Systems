@@ -4,6 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>K1 Management Systems — V24.9.32 PM Scheduling</title>
 <style>
+.k1CalendarDate{border:0;background:transparent;color:inherit;cursor:pointer;padding:2px 6px}.calEvent.planned{background:#edf5ff;color:#154e88}.dragDay .calEvent{display:block;width:100%;text-align:left;margin-bottom:4px}.calHeader .actions{flex-wrap:wrap}
 #woNewSinglePM[hidden],#woPMScheduleShortcut[hidden]{display:none}
 :root{--blue:#0967d8;--blue2:#0756b5;--ink:#101820;--nav:#101b26;--bg:#f3f6f9;--line:#dbe2e9;--good:#16803b;--warn:#d97706;--bad:#d92d20}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;background:#dfe5eb;color:var(--ink)}
@@ -245,7 +246,7 @@ const calendarDemoWork=[
 {id:"CAL-005",title:"Fire Alarm Inspection",date:"2026-10-05",start:"07:30",end:"10:30",department:"Security",assigned:"Vendor / Contractor",type:"Inspection",location:"Facility Wide",vendor:"LifeSafe Systems"},
 {id:"CAL-006",title:"Retractable Seating PM",date:"2026-10-07",start:"08:00",end:"13:00",department:"Facilities",assigned:"Shane Kelley",type:"Preventative Maintenance",location:"Arena Bowl",vendor:""},
 {id:"CAL-007",title:"Rigging Annual Inspection",date:"2026-10-09",start:"12:00",end:"16:00",department:"Production",assigned:"Vendor / Contractor",type:"Inspection",location:"Arena Bowl / Stage",vendor:"RigSafe"}];
-let calCursor=new Date(2026,8,1);
+let calCursor=new Date();
 let workOrders=load("k1_workorders",seedWO),assets=load("k1_assets",seedAssets),requests=load("k1_requests",seedRequests),assetGroups=load("k1_asset_groups",seedAssetGroups),pmSchedules=load("k1_pm_schedules",seedPMSchedules);
 let k1Teams=load("k1_user_groups",[]);
 let appNotifications=load("k1_notifications",[]),emailQueue=load("k1_email_queue",[]),k1Users=load("k1_users",[{id:"USR-001",firstName:"Shane",lastName:"Kelley",userType:"Full User",role:"Venue Facilities Manager",venue:"Boeing Center at Tech Port",department:"Facilities",email:"",status:"Active",timeZone:"(UTC-06:00) Central Time (US & Canada)",language:"English (US)",landingPage:"Dashboard",accountCreated:"2026-10-02",lastModified:"2026-10-02",disabled:false}]),trafficData=load("k1_traffic_data",[]);
@@ -617,22 +618,80 @@ function renderModules(){
 
 function tm(t){const a=t.split(":").map(Number);return a[0]*60+a[1]}
 function calConflict(w){return venueEvents.filter(e=>e.date===w.date&&tm(w.start)<tm(e.end)&&tm(e.start)<tm(w.end)&&(w.vendor||w.location.toLowerCase().includes(e.location.split(" / ")[0].toLowerCase())||e.location.toLowerCase().includes(w.location.split(" / ")[0].toLowerCase())))}
+function k1CalendarMonthControls(current, view){
+ const label=esc(current.toLocaleDateString('en-US',{month:'long',year:'numeric'}));
+ return `<div class="calHeader"><h2>${label}</h2><div class="actions">
+ <button type="button" class="btn alt" onclick="k1MoveCalendarMonth('${view}',-1)" aria-label="Previous month">←</button>
+ <button type="button" class="btn alt" onclick="k1MoveCalendarMonth('${view}',0)">Today</button>
+ <input type="month" aria-label="Calendar month" value="${k1ymd(current).slice(0,7)}" onchange="k1SetCalendarMonth('${view}',this.value)">
+ <button type="button" class="btn alt" onclick="k1MoveCalendarMonth('${view}',1)" aria-label="Next month">→</button>
+ </div></div>`;
+}
+function k1SetCalendarMonth(view,value){
+ if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(value))return;
+ const date=new Date(value+'-01T12:00:00');
+ if(view==='pm'){k1PMCalendarMonth=date;renderPMCalendar();}
+ else{calCursor=date;renderCalendar();}
+}
+function k1MoveCalendarMonth(view,offset){
+ const current=view==='pm'?(k1PMCalendarMonth||new Date()):calCursor;
+ const month=offset===0?new Date():new Date(current.getFullYear(),current.getMonth()+offset,1,12);
+ k1SetCalendarMonth(view,k1ymd(month).slice(0,7));
+}
+function k1OpenCalendarPM(id){
+ if(!pmSchedules.some(schedule=>schedule.id===id))return;
+ if(!$('pm').classList.contains('active'))go('pm');
+ showPMBuilder(id);
+}
+function k1CalendarEntryAction(button,event){
+ event.stopPropagation();
+ const {kind,id,title,start,end}=button.dataset;
+ if(kind==='event'){notify([title,[start,end].filter(Boolean).join('–')].filter(Boolean).join(' · '));return;}
+ if(kind==='preview'){k1OpenCalendarPM(id);return;}
+ if(button.dataset.open==='true'){openDetail(id);return;}
+ selectCalendarMove(id);
+}
+function k1CalendarEntry(item,open=false){
+ const {kind,id,title,start,end}=item;
+ const label=(kind==='preview'?'↻ ':'')+[start,title].filter(Boolean).join(' ');
+ const style=kind==='event'?'event':kind==='preview'?'planned':item.conflicts?.length?'conflict':item.vendor?'vendor':'';
+ const selected=kind==='work'&&calendarMoveWO===id;
+ return `<button type="button" class="calEvent ${style} ${selected?'selectedMove':''}"
+ data-kind="${esc(kind)}" data-id="${esc(id||'')}" data-title="${esc(title||'')}" data-start="${esc(start||'')}" data-end="${esc(end||'')}" data-open="${open}"
+ ${kind==='work'&&!open?`aria-pressed="${selected}" draggable="true" ondragstart="event.dataTransfer.setData('text/plain',this.dataset.id)"`:''}
+ onclick="k1CalendarEntryAction(this,event)">${esc(label)}</button>`;
+}
+function k1CalendarMoveControls(){
+ const order=workOrders.find(w=>w.id===calendarMoveWO);
+ if(!order)return '';
+ return `<div class="calendarMoveHint">Tap a date to move ${esc(order.id)}.
+ <button type="button" class="btn alt" onclick="openDetail(this.dataset.id)" data-id="${esc(order.id)}">Open work order</button>
+ <button type="button" class="btn alt" onclick="selectCalendarMove(this.dataset.id)" data-id="${esc(order.id)}">Cancel move</button></div>`;
+}
 function renderCalendar(){
  const h=$("calendarWorkspace");if(!h)return;const oldD=$("calDept")?.value||"All",oldP=$("calPerson")?.value||"All";
  const works=workOrders.filter(w=>w.scheduled&&w.scheduled!=="Unscheduled").map(w=>({id:w.id,title:w.title,date:w.scheduled,start:w.scheduledStart||"09:00",end:w.scheduledEnd||"11:00",department:w.department||"Facilities",assigned:w.assigned||"Unassigned",type:w.type,location:w.location||"",vendor:w.vendor||((w.assigned||"").includes("Vendor")?"Contractor":"")}));
- const depts=[...new Set([...works.map(x=>x.department),...venueEvents.map(x=>x.department)])].sort(),people=[...new Set(works.map(x=>x.assigned))].sort();
- h.innerHTML=`<div class="calControls"><div class="calFilters"><select id="calDept" onchange="renderCalendar()"><option>All</option>${depts.map(x=>`<option>${esc(x)}</option>`).join("")}</select><select id="calPerson" onchange="renderCalendar()"><option>All</option>${people.map(x=>`<option>${esc(x)}</option>`).join("")}</select><button type="button" class="btn alt" onclick="notify('Production version will sync each user’s selected K1 calendar with Microsoft Outlook.')">Microsoft Outlook Sync — Planned</button><button type="button" class="btn alt" onclick="notify('User calendar preferences will be saved per account in the production version.')">Customize My Calendar</button></div><div class="small" style="margin-top:8px">View maintenance, contractors and venue event timelines together to avoid operational conflicts.</div><div id="calendarMoveHint" class="calendarMoveHint">Mobile rescheduling: tap a work order on the calendar, then tap the destination date. Venue events remain fixed.</div></div><div class="calHeader"><button type="button" class="btn alt" onclick="calCursor=new Date(calCursor.getFullYear(),calCursor.getMonth()-1,1);renderCalendar()">‹</button><h2>${calCursor.toLocaleString("en-US",{month:"long",year:"numeric"})}</h2><button type="button" class="btn alt" onclick="calCursor=new Date(calCursor.getFullYear(),calCursor.getMonth()+1,1);renderCalendar()">›</button></div><div class="legend">Maintenance · Contractor · Venue Event · <strong>Red = scheduling conflict</strong></div><div id="calGrid" class="calGrid"></div><div id="calRisks"></div><div class="section">Schedule Agenda</div><div id="calAgenda"></div>`;
+ const depts=[...new Set([...works.map(x=>x.department),...venueEvents.map(x=>x.department)])].sort(),people=[...new Set([...works.map(x=>x.assigned),...pmSchedules.filter(p=>p.enabled).map(p=>p.assignee||'Unassigned')])].sort();
+ h.innerHTML=`<div class="calControls"><div class="calFilters"><select id="calDept" onchange="renderCalendar()"><option>All</option>${depts.map(x=>`<option>${esc(x)}</option>`).join("")}</select><select id="calPerson" onchange="renderCalendar()"><option>All</option>${people.map(x=>`<option>${esc(x)}</option>`).join("")}</select><button type="button" class="btn alt" onclick="notify('Production version will sync each user’s selected K1 calendar with Microsoft Outlook.')">Microsoft Outlook Sync — Planned</button><button type="button" class="btn alt" onclick="notify('User calendar preferences will be saved per account in the production version.')">Customize My Calendar</button></div><div class="small" style="margin-top:8px">View maintenance, contractors and venue event timelines together to avoid operational conflicts.</div><div id="calendarMoveHint" class="calendarMoveHint">Mobile rescheduling: tap a work order on the calendar, then tap the destination date. Venue events remain fixed.</div></div>${k1CalendarMonthControls(calCursor,'main')}${k1CalendarMoveControls()}<div class="legend">Maintenance · Contractor · Venue Event · <strong>Red = scheduling conflict</strong></div><div id="calGrid" class="calGrid"></div><div id="calRisks"></div><div class="section">Schedule Agenda</div><div id="calAgenda"></div>`;
  $("calDept").value=depts.includes(oldD)?oldD:"All";$("calPerson").value=people.includes(oldP)?oldP:"All";
  const dept=$("calDept").value,person=$("calPerson").value;
  const wf=works.filter(x=>(dept==="All"||x.department===dept)&&(person==="All"||x.assigned===person)).map(x=>({...x,kind:"work",conflicts:calConflict(x)}));
  const ef=venueEvents.filter(x=>dept==="All"||x.department===dept).map(x=>({...x,kind:"event"}));const items=[...wf,...ef];
  const y=calCursor.getFullYear(),m=calCursor.getMonth(),first=new Date(y,m,1),start=new Date(y,m,1-first.getDay()),g=$("calGrid");g.innerHTML=["SUN","MON","TUE","WED","THU","FRI","SAT"].map(x=>`<div class="calDow">${x}</div>`).join("");
- for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const ds=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;const di=items.filter(x=>x.date===ds);g.innerHTML+=`<div class="calDay ${d.getMonth()!==m?"muted":""} ${ds==="2026-09-27"?"today":""}" onclick="moveCalendarSelection('${ds}')" ondragover="event.preventDefault()" ondrop="event.preventDefault();rescheduleCalendarWO(event.dataTransfer.getData('text/plain'),'${ds}')"><div class="calNum">${d.getDate()}</div>${di.slice(0,4).map(x=>`<button type="button" class="calEvent ${x.kind==="event"?"event":x.conflicts?.length?"conflict":x.vendor?"vendor":""} ${calendarMoveWO===x.id?'selectedMove':''}" ${x.kind==='work'?`draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${x.id}')"`:''} onclick="event.stopPropagation();${x.kind==="event"?`notify('${esc(x.title)} · ${x.start}-${x.end}')`:`selectCalendarMove('${x.id}')`}">${esc(x.start)} ${esc(x.title)}</button>`).join("")}</div>`}
+ const end=new Date(start);end.setDate(start.getDate()+41);
+ items.push(...pmPreviewItems(k1ymd(start),k1ymd(end)).filter(item=>
+  (dept==='All'||item.department===dept)&&(person==='All'||item.assigned===person)));
+ const today=k1ymd(new Date());
+ for(let i=0;i<42;i++){
+  const date=new Date(start);date.setDate(start.getDate()+i);
+  const key=k1ymd(date),entries=items.filter(item=>item.date===key);
+  g.innerHTML+=`<div class="calDay ${date.getMonth()!==m?'muted':''} ${key===today?'today':''}" onclick="moveCalendarSelection('${key}')" ondragover="event.preventDefault()" ondrop="event.preventDefault();rescheduleCalendarWO(event.dataTransfer.getData('text/plain'),'${key}')"><button type="button" class="calNum k1CalendarDate" aria-label="${key}" ${calendarMoveWO?'':'tabindex="-1"'}>${date.getDate()}</button>${entries.map(item=>k1CalendarEntry(item)).join('')}</div>`;
+ }
  const risks=wf.filter(x=>x.conflicts.length);$("calRisks").innerHTML=risks.length?`<div class="section">Scheduling Conflicts</div>${risks.map(x=>`<div class="conflictBox"><strong>⚠ ${esc(x.title)}</strong><div class="small">${esc(x.date)} · ${esc(x.start)}–${esc(x.end)} · ${esc(x.vendor||x.assigned)}</div><div>Overlaps: <strong>${esc(x.conflicts.map(e=>e.title).join(", "))}</strong></div></div>`).join("")}`:"";
- const month=String(m+1).padStart(2,"0"),agenda=items.filter(x=>x.date.startsWith(`${y}-${month}`)).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));$("calAgenda").innerHTML=agenda.map(x=>`<div class="row" onclick="${x.kind==="event"?`notify('${esc(x.title)} · ${x.start}-${x.end}')`:`openDetail('${x.id}')`}"><div class="grow"><strong>${esc(x.date)} · ${esc(x.start)}–${esc(x.end)} · ${esc(x.title)}</strong><div class="small">${esc(x.kind==="event"?x.department:(x.vendor||x.assigned))} · ${esc(x.location)}</div></div><span class="pill ${x.conflicts?.length?"bad":""}">${x.kind==="event"?"EVENT":x.vendor?"CONTRACTOR":esc(x.type)}</span></div>`).join("")||'<div class="small">No scheduled items this month.</div>'
+ const month=String(m+1).padStart(2,"0"),agenda=items.filter(x=>x.date.startsWith(`${y}-${month}`)).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));$("calAgenda").innerHTML=agenda.map(item=>`<div class="row"><div class="grow"><div class="small">${esc(item.date)}</div>${k1CalendarEntry(item,true)}<div class="small">${esc(item.kind==='event'?item.department:(item.vendor||item.assigned||''))} ${esc(item.location||'')}</div></div><span class="pill ${item.conflicts?.length?'bad':''}">${item.kind==='event'?'EVENT':item.kind==='preview'?'PLANNED PM':item.vendor?'CONTRACTOR':esc(item.type)}</span></div>`).join("")||'<div class="small">No scheduled items this month.</div>'
 }
 
-function selectCalendarMove(id){calendarMoveWO=calendarMoveWO===id?"":id;renderCalendar();if(calendarMoveWO)notify("Work order selected — tap a destination date")}
+function selectCalendarMove(id){calendarMoveWO=calendarMoveWO===id?"":id;renderCalendar();renderPMCalendar();if(calendarMoveWO)notify("Work order selected — tap a destination date")}
 function moveCalendarSelection(date){if(!calendarMoveWO)return;rescheduleCalendarWO(calendarMoveWO,date)}
 function renderPMScreen(){
  const s=$("pm"); if(!s)return;
@@ -781,7 +840,7 @@ function pmPreviewItems(from, through){
  return pmSchedules.filter(p=>p.enabled).flatMap(p=>
   k1PMOccurrences(p,through,36600)
    .filter(date=>date>=from&&!generated.has(JSON.stringify([p.id,date])))
-   .map(date=>({title:p.title,date,start:p.startTime||'08:00',kind:'preview'}))
+   .map(date=>({id:p.id,title:p.title,date,start:p.startTime||'08:00',department:p.department||'Facilities',assigned:p.assignee||'Unassigned',kind:'preview'}))
  );
 }
 // V24.9.6: confirm EVERY calendar move; list conflicts when found, then commit local update.
@@ -821,7 +880,7 @@ function k1CalendarMoveCommit(w,newDate,conflicts,note=""){
 function rescheduleCalendarWO(id,newDate){
  const w=workOrders.find(x=>x.id===id);if(!w||!/^\d{4}-\d{2}-\d{2}$/.test(newDate))return;
  const old=w.scheduled||w.due;
- if(old===newDate){calendarMoveWO='';renderCalendar();return;}
+ if(old===newDate){calendarMoveWO='';renderCalendar();renderPMCalendar();return;}
  const conflicts=k1CalendarMoveConflicts(w,newDate);
  document.getElementById('k1MoveConflictOverlay')?.remove();
  const overlay=document.createElement('div');overlay.id='k1MoveConflictOverlay';
@@ -838,23 +897,12 @@ function rescheduleCalendarWO(id,newDate){
  const actions=document.createElement('div');actions.style.cssText='display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap;margin-top:20px';
  const cancel=document.createElement('button');cancel.type='button';cancel.className='btn alt';cancel.textContent='Cancel — Choose Another Date';
  const approve=document.createElement('button');approve.type='button';approve.className='btn';approve.textContent=conflicts.length?'Proceed Anyway':'Confirm Move';
- const close=()=>{overlay.remove();calendarMoveWO='';renderCalendar()};
+ const close=()=>{overlay.remove();calendarMoveWO='';renderCalendar();renderPMCalendar()};
  cancel.onclick=close;approve.onclick=()=>{overlay.remove();k1CalendarMoveCommit(w,newDate,conflicts,noteInput.value)};
  actions.append(cancel,approve);panel.appendChild(actions);overlay.appendChild(panel);document.body.appendChild(overlay);cancel.focus();
 }
 function calWorkItems(){return workOrders.filter(w=>w.scheduled&&w.scheduled!=="Unscheduled").map(w=>({id:w.id,title:w.title,date:w.scheduled,start:w.scheduledStart||"09:00",end:w.scheduledEnd||"11:00",department:w.department||"Facilities",assigned:w.assigned||"Unassigned",type:w.type,location:w.location||"",vendor:w.vendor||((w.assigned||"").includes("Vendor")?"Contractor":"")}))}
 let k1PMCalendarMonth=null;
-function k1SetPMCalendarMonth(value){
- const date=new Date(value+'-01T12:00:00');
- if(!/^\d{4}-\d{2}$/.test(value)||Number.isNaN(date.getTime()))return;
- k1PMCalendarMonth=date;
- renderPMCalendar();
-}
-function k1MovePMCalendarMonth(offset){
- const current=k1PMCalendarMonth||new Date();
- const month=offset===0?new Date():new Date(current.getFullYear(),current.getMonth()+offset,1,12);
- k1SetPMCalendarMonth(k1ymd(month).slice(0,7));
-}
 function k1FocusPMScheduleMonth(schedule){
  const start=k1PMEffectiveStart(schedule);
  if(Number.isNaN(start.getTime()))return;
@@ -876,13 +924,8 @@ function renderPMCalendar(){
  gridEnd.setDate(gridStart.getDate()+41);
  const items=[...calWorkItems().map(item=>({...item,kind:'work'})),
   ...venueEvents.map(item=>({...item,kind:'event'})),...pmPreviewItems(k1ymd(gridStart),k1ymd(gridEnd))];
- const monthLabel=first.toLocaleDateString('en-US',{month:'long',year:'numeric'});
- host.innerHTML=`<div class="calHeader"><h2>${esc(monthLabel)} Scheduling Board</h2>
- <div class="actions"><button type="button" class="btn alt" onclick="k1MovePMCalendarMonth(-1)" aria-label="Previous month">←</button>
- <button type="button" class="btn alt" onclick="k1MovePMCalendarMonth(0)">Today</button>
- <input type="month" aria-label="Calendar month" value="${k1ymd(first).slice(0,7)}" onchange="k1SetPMCalendarMonth(this.value)">
- <button type="button" class="btn alt" onclick="k1MovePMCalendarMonth(1)" aria-label="Next month">→</button></div>
- <button type="button" class="btn alt" onclick="notify('Production integration will synchronize authorized K1 user and department schedules with Microsoft Outlook.')">Microsoft Outlook Sync — Planned</button></div>
+ host.innerHTML=`${k1CalendarMonthControls(first,'pm')}${k1CalendarMoveControls()}
+ <button type="button" class="btn alt" onclick="notify('Production integration will synchronize authorized K1 user and department schedules with Microsoft Outlook.')">Microsoft Outlook Sync — Planned</button>
  <div class="legend"><span>Work Order</span><span>↻ Planned PM</span><span class="event">Venue Event</span><span class="vendor">Contractor</span></div>
  <div class="dragCal" id="pmDragGrid"></div>`;
  const days=['SUN','MON','TUE','WED','THU','FRI','SAT'];
@@ -891,13 +934,8 @@ function renderPMCalendar(){
   const date=new Date(gridStart);
   date.setDate(gridStart.getDate()+i);
   const dateKey=k1ymd(date);
-  const entries=items.filter(item=>item.date===dateKey).map(item=>{
-   const title=esc(item.start)+' '+esc(item.title);
-   if(item.kind==='event')return `<div class="dragItem event">${title}</div>`;
-   if(item.kind==='preview')return `<div class="dragItem" title="Planned PM occurrence">↻ ${title}</div>`;
-   return `<div class="dragItem ${item.vendor?'contractor':''}" draggable="true" data-work-order="${esc(item.id)}" ondragstart="event.dataTransfer.setData('text/plain',this.dataset.workOrder)">${title}</div>`;
-  });
-  cells.push(`<div class="dragDay ${date.getMonth()!==first.getMonth()?'muted':''}" ondragover="event.preventDefault();this.classList.add('dragover')" ondragleave="this.classList.remove('dragover')" ondrop="event.preventDefault();this.classList.remove('dragover');rescheduleCalendarWO(event.dataTransfer.getData('text/plain'),'${dateKey}')"><div class="calNum">${date.getDate()}</div>${entries.join('')}</div>`);
+  const entries=items.filter(item=>item.date===dateKey).map(item=>k1CalendarEntry(item));
+  cells.push(`<div class="dragDay ${date.getMonth()!==first.getMonth()?'muted':''}" onclick="moveCalendarSelection('${dateKey}')" ondragover="event.preventDefault();this.classList.add('dragover')" ondragleave="this.classList.remove('dragover')" ondrop="event.preventDefault();this.classList.remove('dragover');rescheduleCalendarWO(event.dataTransfer.getData('text/plain'),'${dateKey}')"><button type="button" class="calNum k1CalendarDate" aria-label="${dateKey}" ${calendarMoveWO?'':'tabindex="-1"'}>${date.getDate()}</button>${entries.join('')}</div>`);
  }
  $('pmDragGrid').innerHTML=cells.join('');
 }
