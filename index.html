@@ -799,15 +799,29 @@ function k1PMFrequencyUI(p){const freq=$('pmFrequency')?.value||p?.frequency||'M
 if(freq==='Monthly'){$('pmMonthlyDetail').innerHTML=($('pmMonthlyMode').value==='day'?`<label>Day</label>${daySelect('pmMonthDay',r.monthDay)}`:`<label>Week of month / Weekday</label>${ord}${weekday}`)}
 if(freq==='Yearly'){$('pmYearlyDetail').innerHTML=($('pmYearlyMode').value==='date'?`<label>Month / Day</label>${month}${daySelect('pmYearDay',r.yearDay)}`:`<label>Week of month / Weekday / Month</label>${ord}${weekday}${month}`)}
 }
+const k1PMStartEndDrafts=new WeakMap();
 function k1PMStartEndUI(p){
- const saved=p||{};
  const startMode=$('pmStartMode'),endRule=$('pmEndRule');
- if(p){startMode.value=p.startMode||'date';endRule.value=p.endRule||'No end date';}
- const month=saved.seasonMonth??$('pmSeasonMonth')?.value??1;
- const day=saved.seasonDay??$('pmSeasonDay')?.value??1;
- const prereqs=saved.prerequisitePMs??k1PMSelectedPrerequisites();
- const count=saved.endCount||$('pmEndCount')?.value||(saved.endRule==='After occurrences'&&saved.endValue)||12;
- const date=(saved.endRule==='On date'&&saved.endValue)||$('pmEndDate')?.value||$('pmStart').value;
+ let draft=k1PMStartEndDrafts.get(startMode);
+ if(p||!draft){
+  const saved=p||{};
+  if(p){startMode.value=saved.startMode||'date';endRule.value=saved.endRule||'No end date';}
+  draft={
+   month:saved.seasonMonth??1,day:saved.seasonDay??1,
+   prereqs:saved.startMode==='dependencies'?[...(saved.prerequisitePMs||[])]:[],
+   count:saved.endRule==='After occurrences'?(saved.endCount||saved.endValue||12):12,
+   date:saved.endRule==='On date'?(saved.endValue||null):null
+  };
+  k1PMStartEndDrafts.set(startMode,draft);
+ }else{
+  if($('pmSeasonMonth'))draft.month=$('pmSeasonMonth').value;
+  if($('pmSeasonDay'))draft.day=$('pmSeasonDay').value;
+  if($('pmPrerequisites'))draft.prereqs=k1PMSelectedPrerequisites();
+  if($('pmEndCount'))draft.count=$('pmEndCount').value;
+  if($('pmEndDate'))draft.date=$('pmEndDate').value;
+ }
+ const {month,day,prereqs,count}=draft;
+ const date=draft.date??$('pmStart').value;
  $('pmSeasonOptions').innerHTML=startMode.value==='season'?
   '<label for="pmSeasonMonth">Season starts on or after the start date</label>'+
   k1PMSelect('pmSeasonMonth',K1_PM_MONTHS.map((label,i)=>({label,value:String(i+1)})),month)+
